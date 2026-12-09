@@ -4,6 +4,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         initConfirmForms();
         initPasswordToggles();
+        initCustomDatePickers();
         initDatePeriodSync();
         initEntryTypeSwitcher();
         initKategoriEditModal();
@@ -80,6 +81,340 @@
                         icon.classList.remove('bi-eye-slash');
                         icon.classList.add('bi-eye');
                     }
+                }
+            });
+        });
+    }
+
+    function initCustomDatePickers() {
+        var dateInputs = document.querySelectorAll('input[type="date"]');
+        if (!dateInputs.length) return;
+
+        var monthNames = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+        var dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        var openPopover = null;
+
+        function pad2(num) {
+            return num < 10 ? '0' + num : String(num);
+        }
+
+        function parseIsoDate(iso) {
+            if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+            var p = iso.split('-');
+            var y = parseInt(p[0], 10);
+            var m = parseInt(p[1], 10);
+            var d = parseInt(p[2], 10);
+            var dt = new Date(y, m - 1, d);
+            if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+            return { y: y, m: m, d: d };
+        }
+
+        function parseDisplayDate(text) {
+            var trimmed = (text || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return parseIsoDate(trimmed);
+            var match = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+            if (!match) return null;
+            var d = parseInt(match[1], 10);
+            var m = parseInt(match[2], 10);
+            var y = parseInt(match[3], 10);
+            var dt = new Date(y, m - 1, d);
+            if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+            return { y: y, m: m, d: d };
+        }
+
+        function formatDisplay(iso) {
+            var p = parseIsoDate(iso);
+            return p ? pad2(p.d) + '/' + pad2(p.m) + '/' + p.y : '';
+        }
+
+        function closeActivePopover() {
+            if (openPopover) {
+                openPopover.classList.remove('is-open');
+                openPopover = null;
+            }
+        }
+
+        document.addEventListener('click', function (e) {
+            if (openPopover && !openPopover.closest('.arsip-date-wrapper').contains(e.target)) {
+                closeActivePopover();
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeActivePopover();
+        });
+
+        dateInputs.forEach(function (nativeInput) {
+            if (nativeInput.dataset.dpReady === '1') return;
+            nativeInput.dataset.dpReady = '1';
+
+            var isSm = nativeInput.classList.contains('form-control-sm');
+            var wrapper = document.createElement('div');
+            wrapper.className = 'arsip-date-wrapper';
+            nativeInput.parentNode.insertBefore(wrapper, nativeInput);
+            wrapper.appendChild(nativeInput);
+
+            nativeInput.classList.add('arsip-date-native-hidden');
+            nativeInput.tabIndex = -1;
+            nativeInput.setAttribute('aria-hidden', 'true');
+
+            var group = document.createElement('div');
+            group.className = 'input-group' + (isSm ? ' input-group-sm' : '');
+
+            var displayInput = document.createElement('input');
+            displayInput.type = 'text';
+            displayInput.className = 'form-control bg-white' + (nativeInput.classList.contains('is-invalid') ? ' is-invalid' : '');
+            displayInput.placeholder = 'dd/mm/yyyy';
+            displayInput.autocomplete = 'off';
+            displayInput.value = formatDisplay(nativeInput.value);
+            if (nativeInput.required) displayInput.required = true;
+            if (nativeInput.id) {
+                var lbl = document.querySelector('label[for="' + nativeInput.id + '"]');
+                if (lbl) lbl.setAttribute('for', nativeInput.id + '_display');
+                displayInput.id = nativeInput.id + '_display';
+            }
+
+            var triggerBtn = document.createElement('button');
+            triggerBtn.type = 'button';
+            triggerBtn.className = 'btn btn-outline-secondary';
+            triggerBtn.setAttribute('aria-label', 'Buka kalender tanggal');
+            triggerBtn.innerHTML = '<i class="bi bi-calendar3"></i>';
+
+            group.appendChild(displayInput);
+            group.appendChild(triggerBtn);
+            wrapper.appendChild(group);
+
+            var popover = document.createElement('div');
+            popover.className = 'arsip-datepicker-popover';
+            popover.setAttribute('role', 'dialog');
+            popover.setAttribute('aria-label', 'Pilih Tanggal');
+            wrapper.appendChild(popover);
+
+            var initial = parseIsoDate(nativeInput.value);
+            var nowDate = new Date();
+            var viewYear = initial ? initial.y : nowDate.getFullYear();
+            var viewMonth = initial ? initial.m : (nowDate.getMonth() + 1);
+
+            function setDate(iso) {
+                nativeInput.value = iso;
+                displayInput.value = formatDisplay(iso);
+                nativeInput.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+
+            function renderCalendar() {
+                popover.innerHTML = '';
+
+                var header = document.createElement('div');
+                header.className = 'arsip-dp-header';
+
+                var prevBtn = document.createElement('button');
+                prevBtn.type = 'button';
+                prevBtn.className = 'btn btn-light border arsip-dp-nav-btn';
+                prevBtn.setAttribute('aria-label', 'Bulan sebelumnya');
+                prevBtn.innerHTML = '<i class="bi bi-chevron-left"></i>';
+                prevBtn.addEventListener('click', function () {
+                    viewMonth -= 1;
+                    if (viewMonth < 1) {
+                        viewMonth = 12;
+                        viewYear -= 1;
+                    }
+                    renderCalendar();
+                });
+
+                var monthSelect = document.createElement('select');
+                monthSelect.className = 'form-select arsip-dp-month-select';
+                monthSelect.setAttribute('aria-label', 'Pilih Bulan');
+                monthNames.forEach(function (name, idx) {
+                    var opt = document.createElement('option');
+                    opt.value = String(idx + 1);
+                    opt.textContent = name;
+                    if (idx + 1 === viewMonth) opt.selected = true;
+                    monthSelect.appendChild(opt);
+                });
+                monthSelect.addEventListener('change', function () {
+                    viewMonth = parseInt(monthSelect.value, 10);
+                    renderCalendar();
+                });
+
+                var yearInput = document.createElement('input');
+                yearInput.type = 'number';
+                yearInput.min = '1990';
+                yearInput.max = '2100';
+                yearInput.className = 'form-control arsip-dp-year-input';
+                yearInput.setAttribute('aria-label', 'Tahun');
+                yearInput.value = String(viewYear);
+                yearInput.addEventListener('change', function () {
+                    var yr = parseInt(yearInput.value, 10);
+                    if (!Number.isNaN(yr) && yr >= 1900 && yr <= 2100) {
+                        viewYear = yr;
+                        renderCalendar();
+                    }
+                });
+
+                var nextBtn = document.createElement('button');
+                nextBtn.type = 'button';
+                nextBtn.className = 'btn btn-light border arsip-dp-nav-btn';
+                nextBtn.setAttribute('aria-label', 'Bulan berikutnya');
+                nextBtn.innerHTML = '<i class="bi bi-chevron-right"></i>';
+                nextBtn.addEventListener('click', function () {
+                    viewMonth += 1;
+                    if (viewMonth > 12) {
+                        viewMonth = 1;
+                        viewYear += 1;
+                    }
+                    renderCalendar();
+                });
+
+                header.appendChild(prevBtn);
+                header.appendChild(monthSelect);
+                header.appendChild(yearInput);
+                header.appendChild(nextBtn);
+                popover.appendChild(header);
+
+                var weekdays = document.createElement('div');
+                weekdays.className = 'arsip-dp-weekdays';
+                dayNames.forEach(function (dn) {
+                    var span = document.createElement('span');
+                    span.textContent = dn;
+                    weekdays.appendChild(span);
+                });
+                popover.appendChild(weekdays);
+
+                var daysGrid = document.createElement('div');
+                daysGrid.className = 'arsip-dp-days';
+
+                var firstDayOfWeek = new Date(viewYear, viewMonth - 1, 1).getDay();
+                var daysInMonth = new Date(viewYear, viewMonth, 0).getDate();
+                var prevMonthDays = new Date(viewYear, viewMonth - 1, 0).getDate();
+
+                var selected = parseIsoDate(nativeInput.value);
+                var today = new Date();
+                var todayIso = today.getFullYear() + '-' + pad2(today.getMonth() + 1) + '-' + pad2(today.getDate());
+
+                for (var i = firstDayOfWeek - 1; i >= 0; i--) {
+                    var prevDayNum = prevMonthDays - i;
+                    var pm = viewMonth - 1 < 1 ? 12 : viewMonth - 1;
+                    var py = viewMonth - 1 < 1 ? viewYear - 1 : viewYear;
+                    daysGrid.appendChild(createDayCell(py, pm, prevDayNum, true, selected, todayIso));
+                }
+
+                for (var d = 1; d <= daysInMonth; d++) {
+                    daysGrid.appendChild(createDayCell(viewYear, viewMonth, d, false, selected, todayIso));
+                }
+
+                var totalRendered = firstDayOfWeek + daysInMonth;
+                var trailing = (7 - (totalRendered % 7)) % 7;
+                for (var t = 1; t <= trailing; t++) {
+                    var nm = viewMonth + 1 > 12 ? 1 : viewMonth + 1;
+                    var ny = viewMonth + 1 > 12 ? viewYear + 1 : viewYear;
+                    daysGrid.appendChild(createDayCell(ny, nm, t, true, selected, todayIso));
+                }
+
+                popover.appendChild(daysGrid);
+
+                var footer = document.createElement('div');
+                footer.className = 'arsip-dp-footer';
+
+                var clearBtn = document.createElement('button');
+                clearBtn.type = 'button';
+                clearBtn.className = 'btn btn-sm btn-outline-secondary';
+                clearBtn.textContent = nativeInput.required ? 'Tutup' : 'Kosongkan';
+                clearBtn.addEventListener('click', function () {
+                    if (!nativeInput.required) {
+                        setDate('');
+                    }
+                    closeActivePopover();
+                });
+
+                var todayBtn = document.createElement('button');
+                todayBtn.type = 'button';
+                todayBtn.className = 'btn btn-sm btn-primary';
+                todayBtn.textContent = 'Hari Ini';
+                todayBtn.addEventListener('click', function () {
+                    var n = new Date();
+                    viewYear = n.getFullYear();
+                    viewMonth = n.getMonth() + 1;
+                    setDate(viewYear + '-' + pad2(viewMonth) + '-' + pad2(n.getDate()));
+                    closeActivePopover();
+                });
+
+                footer.appendChild(clearBtn);
+                footer.appendChild(todayBtn);
+                popover.appendChild(footer);
+            }
+
+            function createDayCell(y, m, d, outside, selected, todayIso) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'arsip-dp-day';
+                var iso = y + '-' + pad2(m) + '-' + pad2(d);
+                if (outside) btn.classList.add('is-outside');
+                if (iso === todayIso) btn.classList.add('is-today');
+                if (selected && selected.y === y && selected.m === m && selected.d === d) {
+                    btn.classList.add('is-selected');
+                }
+                btn.textContent = String(d);
+                btn.addEventListener('click', function () {
+                    viewYear = y;
+                    viewMonth = m;
+                    setDate(iso);
+                    closeActivePopover();
+                });
+                return btn;
+            }
+
+            function togglePopover() {
+                if (openPopover === popover) {
+                    closeActivePopover();
+                    return;
+                }
+                closeActivePopover();
+                var cur = parseIsoDate(nativeInput.value);
+                if (cur) {
+                    viewYear = cur.y;
+                    viewMonth = cur.m;
+                }
+                renderCalendar();
+                popover.classList.remove('is-align-right');
+                popover.classList.add('is-open');
+                var rect = popover.getBoundingClientRect();
+                if (rect.right > window.innerWidth - 12) {
+                    popover.classList.add('is-align-right');
+                }
+                openPopover = popover;
+            }
+
+            triggerBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                togglePopover();
+            });
+
+            displayInput.addEventListener('click', function (e) {
+                e.stopPropagation();
+                if (openPopover !== popover) {
+                    togglePopover();
+                }
+            });
+
+            displayInput.addEventListener('focus', function () {
+                if (openPopover !== popover) {
+                    togglePopover();
+                }
+            });
+
+            displayInput.addEventListener('change', function () {
+                var parsed = parseDisplayDate(displayInput.value);
+                if (parsed) {
+                    viewYear = parsed.y;
+                    viewMonth = parsed.m;
+                    setDate(parsed.y + '-' + pad2(parsed.m) + '-' + pad2(parsed.d));
+                } else if (!displayInput.value.trim() && !nativeInput.required) {
+                    setDate('');
+                } else {
+                    displayInput.value = formatDisplay(nativeInput.value);
                 }
             });
         });

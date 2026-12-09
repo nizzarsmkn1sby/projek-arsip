@@ -418,6 +418,164 @@ body {
 .badge-soft-secondary { background-color: #e2e8f0; color: #334155; }
 .badge-soft-dark    { background-color: #cbd5e1; color: #0f172a; }
 
+/* Custom Viewport-Scaled Datepicker (replaces tiny native browser calendar popups) */
+.arsip-date-wrapper {
+    position: relative;
+}
+
+.arsip-date-native-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+.arsip-datepicker-popover {
+    position: absolute;
+    top: calc(100% + 0.4rem);
+    left: 0;
+    z-index: 1060;
+    width: 22rem;
+    max-width: calc(100vw - 2rem);
+    background-color: #ffffff;
+    border: 1px solid var(--arsip-border);
+    border-radius: 0.9rem;
+    box-shadow: 0 1.25rem 2.75rem rgba(15, 23, 42, 0.16);
+    padding: 0.9rem;
+    display: none;
+}
+
+.arsip-datepicker-popover.is-open {
+    display: block;
+}
+
+.arsip-datepicker-popover.is-align-right {
+    left: auto;
+    right: 0;
+}
+
+.arsip-dp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    margin-bottom: 0.65rem;
+}
+
+.arsip-dp-nav-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    flex-shrink: 0;
+}
+
+.arsip-dp-month-select {
+    font-size: 0.92rem;
+    font-weight: 600;
+    padding: 0.3rem 1.75rem 0.3rem 0.6rem;
+    height: 2.25rem;
+}
+
+.arsip-dp-year-input {
+    width: 4.8rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-align: center;
+    padding: 0.3rem 0.4rem;
+    height: 2.25rem;
+}
+
+.arsip-dp-weekdays,
+.arsip-dp-days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.22rem;
+    text-align: center;
+}
+
+.arsip-dp-weekdays {
+    margin-bottom: 0.35rem;
+}
+
+.arsip-dp-weekdays span {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--arsip-muted);
+    padding: 0.25rem 0;
+}
+
+.arsip-dp-day {
+    border: 0;
+    background: transparent;
+    border-radius: 0.55rem;
+    height: 2.4rem;
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: var(--arsip-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.arsip-dp-day:hover {
+    background-color: #dbeafe;
+    color: #1e40af;
+}
+
+.arsip-dp-day.is-outside {
+    color: #94a3b8;
+}
+
+.arsip-dp-day.is-today {
+    border: 1.5px solid var(--arsip-primary);
+    font-weight: 700;
+}
+
+.arsip-dp-day.is-selected {
+    background-color: var(--arsip-primary);
+    color: #ffffff;
+    font-weight: 700;
+}
+
+.arsip-dp-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.7rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid var(--arsip-border);
+}
+
+@media (max-width: 575.98px) {
+    .arsip-datepicker-popover {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: min(92vw, 360px);
+        max-width: 92vw;
+        z-index: 1080;
+    }
+    .arsip-dp-day {
+        height: 40px;
+        font-size: 15px;
+    }
+}
+
 @media print {
     .app-sidebar,
     .app-topbar,
